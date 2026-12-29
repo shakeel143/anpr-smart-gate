@@ -4,10 +4,15 @@
 <body>
 <header><div class="wrap">
 <svg class="brand" viewBox="0 0 32 32" aria-hidden="true"><path d="M2 11V3h8m12 0h8v8m0 10v8h-8m-12 0H2v-8M7 16h18M10 11v10m6-10v10m6-10v10"/></svg>
-<strong>ANPR Smart Gate</strong><span class="version">v2 alpha</span><span class="push sim">Simulation</span>
-</div></header>
-<main class="wrap">
+<strong>ANPR Smart Gate</strong><span class="version">v2 alpha 2</span><span class="push sim">Simulation</span>
+<button class="sec" id="theme">Dark mode</button></div></header>
+<div class="shell"><nav aria-label="Workspace"><button id="monitor"><svg viewBox="0 0 24 24"><path d="M3 4h18v13H3z M8 21h8m-4-4v4"/></svg>Monitor</button><button id="activity"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Activity</button><button id="registry"><svg viewBox="0 0 24 24"><path d="M3 11l3-6h12l3 6v7H3z M3 11h18M6 14h2m8 0h2M5 18v2m14-2v2"/></svg>Vehicles</button><button id="visitors"><svg viewBox="0 0 24 24"><path d="M8 9a4 4 0 1 0 0-8 4 4 0 1 0 0 8M1 21v-3a7 6 0 0 1 14 0v3m3-14v6m-3-3h6"/></svg>Visitors</button></nav><main>
 <div class="heading"><h1>Gate monitor</h1><time id="clock"></time></div>
+<div id="monitorPanel">
+<div class="metrics">
+<div>Checks today<b id="total">0</b></div><div>Allowed<b id="allowed">0</b></div>
+<div>Blocked<b id="blocks">0</b></div><div>Pending now<b id="pending">0</b></div>
+</div>
 <div class="grid">
 <section class="camera">
 <h2>Camera feed <span id="signal" class="push pill">Offline</span></h2>
@@ -25,7 +30,7 @@
 <details><summary id="status">Loading OCR…</summary><canvas id="dbg"></canvas><div id="raw"></div></details>
 </section>
 <section class="result">
-<h2>Access check</h2>
+<h2>Access check <span class="push pill" id="confidence">No input</span></h2>
 <form id="entry"><label for="manual">Manual plate entry</label><div class="row"><input id="manual" placeholder="ABC-123" maxlength="15" autocapitalize="characters" autocomplete="off" required><button id="btnManual">Check plate</button></div></form>
 <div class="examples">Try <button>ABC-123</button><button>LEA-999</button><button>XYZ-987</button></div>
 <div class="reading" aria-live="polite"><small>Last plate checked</small>
@@ -43,10 +48,18 @@
 
 <div class="state">Simulated barrier <strong id="barrier" class="barrier closed">Closed</strong></div>
 </section></div>
+</div>
 <section class="records">
-<nav><button id="activity" aria-pressed="true">Recent activity</button><button id="registry" aria-pressed="false">Vehicles <span id="count"></span></button></nav>
-<div id="activityPanel"><table id="log"></table></div>
+<div id="activityPanel">
+<h2 id="logTitle">Recent activity</h2>
+<div class="filters"><input id="search" type="search" aria-label="Search activity" placeholder="Search plate, decision or visitor">
+<select id="kind" aria-label="Filter activity"><option value="">All decisions</option><option value="allowed">Allowed</option><option value="blocked">Blocked</option><option value="other">Other</option></select></div>
+<table id="log"></table><p class="mut">Counts use the last 100 saved decisions on this browser. Pending shows the current guard prompt.</p></div>
+<div id="visitorsPanel" hidden><h2>Active 24-hour passes</h2><div id="passes"></div></div>
 <div id="registryPanel" hidden>
+<h2>Vehicle registry <span id="count"></span></h2>
+<div class="filters"><input id="vehicleQuery" type="search" aria-label="Search vehicles" placeholder="Search plate or owner">
+<select id="vehicleType" aria-label="Filter vehicles"><option value="">All vehicles</option><option value="active">Active</option><option value="blocked">Blocked</option></select></div>
   <table id="tbl"></table>
   <details style="margin-top:8px"><summary>Add / import</summary>
     <input id="aPlate" placeholder="Plate" autocapitalize="characters">
@@ -58,7 +71,7 @@
     <div class="row"><button class="sec" id="btnExport">Export CSV</button><button class="bad" id="btnReset">Reset dummy data</button></div>
   </details></div>
 </section>
-<footer>Local browser storage · Use fictional records only</footer></main>
+<footer>Local browser storage · Use fictional records only</footer></main></div>
 <script src="policy.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <script>
@@ -112,10 +125,11 @@
   function btn(label, cls, fn){ const b=document.createElement("button"); b.textContent=label; b.className=cls; b.onclick=fn; actions.appendChild(b); }
 
   function decide(plateRaw, conf){
+    $("confidence").textContent = conf == null ? "Manual" : "OCR " + Math.round(conf) + "%";
     reads.length = 0;
     const p = norm(plateRaw);
     plateEl.textContent = plateRaw;
-    const m = match(p);
+    const m = match(plateRaw);
     current = {plate: plateRaw, m, conf};
     clearActions();
     cooldown.set(p, Date.now());
@@ -165,7 +179,7 @@
 
   function startVerify(){
     verify.style.display = "block"; actions.innerHTML = "";
-    $("vOwner").value = ""; $("vMeet").value = ""; $("vPurpose").value = "";
+    $("vType").value = "once"; $("vOwner").value = ""; $("vMeet").value = ""; $("vPurpose").value = "";
     $("vOwner").focus();
   }
   $("vCancel").onclick = () => { clearActions(); setBanner("b-idle", "Cancelled"); info.textContent = "Verification cancelled. No entry granted."; };
@@ -188,14 +202,27 @@
 
   // ---------- Log ----------
   function log(plate, decision, who, conf){
-    events.unshift({t: Date.now(), plate, decision, who, conf: Math.round(conf||0)});
+    events.unshift({t: Date.now(), plate, decision, who, conf: conf == null ? null : Math.round(conf)});
     events = events.slice(0, 100); save("anpr_v2_events", events); renderLog();
   }
+  const category = d => ["auto_open","guard_confirm","verified_once","verified_temp","verified_perm"].includes(d)
+    ? "allowed" : d === "blocked" ? "blocked" : "other";
+  function stats(){
+    const day = new Date().toDateString();
+    const today = events.filter(e => new Date(e.t).toDateString() === day);
+    $("total").textContent = today.length;
+    $("allowed").textContent = today.filter(e => category(e.decision)==="allowed").length;
+    $("blocks").textContent = today.filter(e => category(e.decision)==="blocked").length;
+    $("pending").textContent = actions.childElementCount || verify.style.display==="block" ? 1 : 0;
+  }
   function renderLog(){
+    stats();
     const labels = {auto_open:"Authorized",blocked:"Blocked",conflict:"Review required",invalid:"Invalid plate",guard_confirm:"Guard confirmed",reject:"Rejected",verified_once:"Single entry",verified_temp:"24-hour pass",verified_perm:"Added to registry"};
     $("log").innerHTML = "<tr><th>Time</th><th>Plate</th><th>Decision</th><th>Details</th></tr>" +
-      (events.slice(0,20).map(e => `<tr><td>${new Date(e.t).toLocaleTimeString("en-GB")}</td><td><b>${esc(e.plate)}</b></td><td><span class="pill ${esc(e.decision)}">${esc(labels[e.decision]||e.decision)}</span></td><td>${esc(e.who||"—")}</td></tr>`).join("") ||
-      '<tr><td colspan="4" class="empty">Completed checks will appear here.</td></tr>');
+      (events.filter(e => (!$("kind").value || category(e.decision)===$("kind").value)
+        && [e.plate,e.who,labels[e.decision]].join(" ").toLowerCase().includes($("search").value.trim().toLowerCase()))
+        .slice(0,$("monitorPanel").hidden ? 100 : 5).map(e => `<tr><td>${new Date(e.t).toLocaleString("en-GB",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit",second:"2-digit"})}</td><td><b>${esc(e.plate)}</b></td><td><span class="pill ${esc(e.decision)}">${esc(labels[e.decision]||e.decision)}</span></td><td>${esc(e.who||"—")}</td></tr>`).join("") ||
+      '<tr><td colspan="4" class="empty">No matching decisions yet.</td></tr>');
   }
   const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
@@ -203,9 +230,14 @@
   function renderVehicles(){
     if (current) { clearActions(); Barrier.close(); setBanner("b-idle","Registry updated"); info.textContent = "Check the plate again."; }
     $("count").textContent = `(${vehicles.length})`;
+    drawRegistry();
+  }
+  function drawRegistry(){
     $("tbl").innerHTML = "<tr><th>Plate</th><th>Owner</th><th></th></tr>" + vehicles.map((v,i) =>
+      ($("vehicleType").value && $("vehicleType").value!==v.status) ||
+      !(v.plate+" "+v.owner).toLowerCase().includes($("vehicleQuery").value.trim().toLowerCase()) ? "" :
       `<tr><td><b>${esc(v.plate)}</b>${v.status==="blocked"?' <span class="tag" style="background:#7f1d1d">blocked</span>':""}</td><td>${esc(v.owner)}<br><span class="mut">${esc(v.desig||"")}</span></td><td><button class="sec" data-i="${i}" style="padding:6px 10px">✕</button></td></tr>`).join("");
-    $("tbl").querySelectorAll("button").forEach(b => b.onclick = () => { vehicles.splice(+b.dataset.i,1); save("anpr_v2_vehicles", vehicles); renderVehicles(); });
+    $("tbl").querySelectorAll("button").forEach(b => b.onclick = () => { if (!confirm("Remove this record?")) return; vehicles.splice(+b.dataset.i,1); save("anpr_v2_vehicles", vehicles); renderVehicles(); });
   }
   $("aAdd").onclick = () => {
     const plate = $("aPlate").value.trim().toUpperCase(), owner = $("aOwner").value.trim();
@@ -246,18 +278,50 @@
     $("signal").textContent = active ? "Live" : "Offline";
     document.querySelector(".hint").textContent = active ? "Align plate inside the frame" : "Start the camera or choose a photo";
   }
-  for (const tab of ["activity","registry"]) {
-    $(tab).onclick = () => {
-      for (const id of ["activity","registry"]) {
-        $(id).setAttribute("aria-pressed",String(id === tab));
-        $(id+"Panel").hidden = id !== tab;
-      }
-    };
+  function drawPasses(){
+    $("passes").innerHTML = temps.map((t,i) => t.expires <= Date.now() ? "" :
+      `<div class="pass"><b>${esc(t.plate)}</b><span>${esc(t.owner)} · expires ${new Date(t.expires).toLocaleString()}</span><button class="bad" data-index="${i}">Revoke</button></div>`).join("") ||
+      "No active temporary passes. Verify an unknown plate on Monitor to issue one.";
+    $("passes").querySelectorAll("button").forEach(b => b.onclick = () => {
+      if (!confirm("Revoke this temporary pass?")) return;
+      temps.splice(Number(b.dataset.index),1);
+      save("anpr_v2_temps",temps);
+      Barrier.close();
+      drawPasses();
+    });
   }
+  const pages = ["monitor","activity","registry","visitors"];
+  function show(id){
+    for (const key of pages) {
+      $(key).setAttribute("aria-pressed",String(key===id));
+      $(key+"Panel").hidden = key!==id && !(key==="activity" && id==="monitor");
+    }
+    document.querySelector("h1").textContent = id==="monitor" ? "Gate monitor" : $(id).textContent;
+    $("logTitle").textContent = id==="monitor" ? "Recent activity" : "Decision history";
+    if (id!=="monitor" && stream) $("btnCam").click();
+    $("search").value = $("kind").value = "";
+    drawPasses(); renderLog();
+    window.scrollTo(0,0);
+  }
+  pages.forEach(key => $(key).onclick = () => show(key));
+  $("search").oninput = $("kind").onchange = renderLog;
+  $("vehicleQuery").oninput = $("vehicleType").onchange = drawRegistry;
+  function theme(dark){
+    document.body.classList.toggle("dark",dark);
+    $("theme").textContent = dark ? "Light mode" : "Dark mode";
+  }
+  theme(load("anpr_v2_dark",false));
+  $("theme").onclick = () => {
+    const dark = !document.body.classList.contains("dark");
+    theme(dark); save("anpr_v2_dark",dark);
+  };
+  new MutationObserver(stats).observe($("actions"),{childList:true});
+  new MutationObserver(stats).observe(verify,{attributes:true});
+  setInterval(() => { stats(); if (!$("visitorsPanel").hidden) drawPasses(); },30000);
   const clock = () => $("clock").textContent = new Date().toLocaleTimeString("en-GB");
   clock(); setInterval(clock,1000);
   // ---------- Manual ----------
-  $("entry").onsubmit = e => { e.preventDefault(); const v = $("manual").value.trim(); if (v) decide(v.toUpperCase(), 100); };
+  $("entry").onsubmit = e => { e.preventDefault(); const v = $("manual").value.trim(); if (v) decide(v.toUpperCase(), null); };
 
   // ---------- OCR ----------
   let worker = null, ready = false, busy = false, stream = null, timer = null;
@@ -347,6 +411,7 @@
     }
     try{
       stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}, width:{ideal:1280}, height:{ideal:720}}, audio:false});
+      if ($("monitorPanel").hidden) { stream.getTracks().forEach(t=>t.stop()); stream=null; return; }
       cameraState(true); $("video").srcObject = stream; $("btnCam").textContent = "Stop camera";
       status.textContent = ready ? "Scanning…" : "Camera on, loading OCR…";
       timer = setInterval(tick, SCAN_MS);
@@ -378,7 +443,7 @@
   };
 
   // ---------- Init ----------
-  renderVehicles(); renderLog(); window.addEventListener("DOMContentLoaded",initOCR);
+  renderVehicles(); show("monitor"); window.addEventListener("DOMContentLoaded",initOCR);
 })();
 </script>
 </body>

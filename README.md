@@ -1,4 +1,4 @@
-# ANPR Smart Gate · v2 alpha 1
+# ANPR Smart Gate · v2 alpha 2
 # 🚧 ANPR Smart Gate (Test Prototype)
 
 A browser-based prototype of a university gate system. It reads vehicle number plates from a live camera, checks them against an authorized list, and uses a hybrid auto/guard decision flow. The barrier is simulated with an on-screen message for now.
@@ -52,3 +52,6 @@ Try ABC123, LEA999, LEA998, ABC124, XYZ987 and !!! in sequence. Expect authorize
 Camera votes require at least three matching reads, a strict majority and a matching latest read within eight seconds. These defaults need camera testing. CSV requires the header `plate,owner,designation,status` and active or blocked status. Use simple fields without quoted values or commas. Alpha storage is separate from the original browser keys.
 
 This simulation has editable local records and no authenticated access control. Never connect it to a barrier. Next steps are a labeled OCR evaluation, a detector comparison and an authenticated backend with auditable guard decisions.
+
+## Alpha 2 dashboard
+Run the same commands as Alpha 1. Monitor shows the latest five matching decisions. Activity searches the last 100. Today uses the browser date within that history. Pending is the current unresolved guard prompt. Manual input has no OCR score. Tesseract confidence describes recognition, never authorization. Visitors lists unexpired 24-hour passes and supports revocation. Leaving Monitor stops the camera. Use one tab and fictional records. Browser storage is editable and limited to this origin.
