@@ -1,60 +1,38 @@
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>ANPR Smart Gate (Test)</title>
-<style>
-  :root{--bg:#0f1419;--card:#1a212b;--line:#2a3441;--txt:#e8edf3;--mut:#8b98a8;--ok:#22c55e;--warn:#f59e0b;--bad:#ef4444;--acc:#3b82f6}
-  *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:12px;padding-bottom:40px}
-  h1{font-size:18px;margin:0 0 2px} .sub{color:var(--mut);font-size:12px;margin-bottom:10px}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
-  .cam{position:relative;background:#000;border-radius:10px;overflow:hidden;aspect-ratio:4/3}
-  video{width:100%;height:100%;object-fit:cover;display:block}
-  .guide{position:absolute;left:10%;right:10%;top:38%;height:24%;border:2px dashed #fff9;border-radius:8px;box-shadow:0 0 0 999px #0005;pointer-events:none}
-  .hint{position:absolute;bottom:6px;left:0;right:0;text-align:center;font-size:12px;color:#fffc;text-shadow:0 1px 2px #000}
-  button,.btn{background:var(--acc);color:#fff;border:0;border-radius:10px;padding:11px 14px;font-size:15px;font-weight:600;cursor:pointer}
-  button.sec,.btn.sec{background:#2a3441} button.ok{background:var(--ok)} button.bad{background:var(--bad)} button.warn{background:var(--warn);color:#111}
-  button:disabled{opacity:.5}
-  .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px} .row>*{flex:1;min-width:110px;text-align:center}
-  input,select{width:100%;background:#0f1419;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:15px;margin-top:6px}
-  .plate{font:700 26px ui-monospace,Menlo,monospace;letter-spacing:2px;text-align:center;background:#fff;color:#111;border-radius:8px;padding:6px;margin:6px 0}
-  .banner{border-radius:10px;padding:14px;text-align:center;font-weight:700;font-size:17px;margin-top:8px}
-  .b-ok{background:#14532d;color:#bbf7d0}.b-warn{background:#78350f;color:#fde68a}.b-bad{background:#7f1d1d;color:#fecaca}.b-idle{background:#1f2937;color:var(--mut);font-weight:500}
-  .mut{color:var(--mut);font-size:12px}
-  table{width:100%;border-collapse:collapse;font-size:13px} td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}
-  .tag{font-size:11px;padding:2px 6px;border-radius:6px;background:#2a3441}
-  .barrier{font-size:20px;text-align:center;padding:14px;border-radius:10px;margin-top:8px;font-weight:800}
-  .barrier.open{background:var(--ok);color:#052e16}.barrier.closed{background:#2a3441;color:var(--mut)}
-  details summary{cursor:pointer;font-weight:600;padding:2px 0}
-  canvas#dbg{width:100%;border-radius:6px;margin-top:6px;background:#000}
-</style>
-</head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ANPR Smart Gate · Monitor</title><link rel="stylesheet" href="monitor.css"></head>
 <body>
-<h1>🚧 ANPR Smart Gate <span class="tag">TEST</span></h1>
-<div class="sub">Browser-only prototype: Tesseract OCR + dummy records. Barrier = on-screen message.</div>
-
-<div class="card">
-  <div class="cam">
-    <video id="video" playsinline muted autoplay></video>
-    <div class="guide"></div>
-    <div class="hint">Fit the number plate inside the box</div>
-  </div>
-  <div class="row">
-    <button id="btnCam">▶ Start camera</button>
-    <label class="btn sec">📷 Take photo<input id="photo" type="file" accept="image/*" capture="environment" hidden></label>
-  </div>
-  <div id="status" class="mut" style="margin-top:8px">Loading OCR engine…</div>
-  <details><summary class="mut">Debug: what OCR sees</summary><canvas id="dbg"></canvas><div id="raw" class="mut"></div></details>
+<header><div class="wrap">
+<svg class="brand" viewBox="0 0 32 32" aria-hidden="true"><path d="M2 11V3h8m12 0h8v8m0 10v8h-8m-12 0H2v-8M7 16h18M10 11v10m6-10v10m6-10v10"/></svg>
+<strong>ANPR Smart Gate</strong><span class="version">v2 alpha</span><span class="push sim">Simulation</span>
+</div></header>
+<main class="wrap">
+<div class="heading"><h1>Gate monitor</h1><time id="clock"></time></div>
+<div class="grid">
+<section class="camera">
+<h2>Camera feed <span id="signal" class="push pill">Offline</span></h2>
+<div class="cam">
+<video id="video" playsinline muted autoplay></video>
+<div class="standby">
+<svg viewBox="0 0 400 160" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+<path d="M61 63 90 20 Q94 12 110 11 Q200 3 290 11 Q306 12 310 20 L339 63 357 82 357 139 Q356 145 345 145 H55 Q44 145 43 139 V82Z M78 57 103 20 Q200 11 297 20 L322 57Z M60 63H340 M58 145V155H99V145 M301 145V155H342V145 M61 62Q10 64 26 48H52L62 58 M339 62Q390 64 374 48H348L338 58"/>
+<path d="M54 81L124 92 137 106 67 101Q52 99 54 81ZM346 81L276 92 263 106 333 101Q348 99 346 81Z M136 88H264L251 112H149Z M61 128H112 M288 128H339 M144 96H256 M150 103H250"/>
+<rect x="159" y="117" width="82" height="21" rx="3" stroke="#58ead0"/>
+</svg></div>
+<div class="guide"></div><div class="hint">Start the camera or choose a photo</div>
 </div>
-
-<div class="card">
-  <div class="mut">Detected plate</div>
-  <div id="plate" class="plate">— — —</div>
-  <div id="banner" class="banner b-idle">Waiting for a vehicle…</div>
-  <div id="info" class="mut" style="margin-top:6px;text-align:center"></div>
-  <div id="actions" class="row"></div>
+<div class="row tools"><button id="btnCam">Start camera</button><button class="sec" id="upload">Choose photo</button><input id="photo" type="file" accept="image/*" hidden></div>
+<details><summary id="status">Loading OCR…</summary><canvas id="dbg"></canvas><div id="raw"></div></details>
+</section>
+<section class="result">
+<h2>Access check</h2>
+<form id="entry"><label for="manual">Manual plate entry</label><div class="row"><input id="manual" placeholder="ABC-123" maxlength="15" autocapitalize="characters" autocomplete="off" required><button id="btnManual">Check plate</button></div></form>
+<div class="examples">Try <button>ABC-123</button><button>LEA-999</button><button>XYZ-987</button></div>
+<div class="reading" aria-live="polite"><small>Last plate checked</small>
+<div id="plate">—</div>
+<div id="banner" class="banner b-idle">Waiting for a plate</div>
+<div id="info">Scan a plate or enter one above.</div></div>
+<div id="actions" class="row"></div>
   <div id="verify" style="display:none">
     <input id="vOwner" placeholder="Owner / visitor name">
     <input id="vMeet" placeholder="Whom to meet / department">
@@ -62,35 +40,27 @@
     <select id="vType"><option value="once">One-time entry</option><option value="temp">Temporary (24h)</option><option value="perm">Add permanently</option></select>
     <div class="row"><button class="ok" id="vAllow">Allow &amp; save</button><button class="sec" id="vCancel">Cancel</button></div>
   </div>
-  <div id="barrier" class="barrier closed">🔒 BARRIER CLOSED</div>
-</div>
 
-<div class="card">
-  <b>Manual test</b> <span class="mut">(skip the camera)</span>
-  <input id="manual" placeholder="Type a plate e.g. ABC-123" autocapitalize="characters">
-  <div class="row"><button id="btnManual" class="sec">Run match</button></div>
-</div>
-
-<div class="card">
-  <b>Authorized vehicles</b> <span id="count" class="mut"></span>
+<div class="state">Simulated barrier <strong id="barrier" class="barrier closed">Closed</strong></div>
+</section></div>
+<section class="records">
+<nav><button id="activity" aria-pressed="true">Recent activity</button><button id="registry" aria-pressed="false">Vehicles <span id="count"></span></button></nav>
+<div id="activityPanel"><table id="log"></table></div>
+<div id="registryPanel" hidden>
   <table id="tbl"></table>
   <details style="margin-top:8px"><summary>Add / import</summary>
     <input id="aPlate" placeholder="Plate" autocapitalize="characters">
     <input id="aOwner" placeholder="Owner name">
     <input id="aDesig" placeholder="Designation (optional)">
     <div class="row"><button id="aAdd">Add</button></div>
-    <div class="mut" style="margin-top:8px">CSV format: plate,owner,designation</div>
+    <div class="mut" style="margin-top:8px">CSV header: plate,owner,designation,status (active or blocked). Simple fields only.</div>
     <input id="csv" type="file" accept=".csv,text/csv">
     <div class="row"><button class="sec" id="btnExport">Export CSV</button><button class="bad" id="btnReset">Reset dummy data</button></div>
-  </details>
-</div>
-
-<div class="card">
-  <b>Event log</b>
-  <table id="log"></table>
-</div>
-
-<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  </details></div>
+</section>
+<footer>Local browser storage · Use fictional records only</footer></main>
+<script src="policy.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <script>
 (() => {
   // ---------- Config ----------
@@ -112,44 +82,24 @@
   const $ = id => document.getElementById(id);
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} };
-  let vehicles = load("anpr_vehicles", DUMMY);
-  let events = load("anpr_events", []);
-  let temps = load("anpr_temps", []); // {plate, owner, expires}
+  let vehicles = load("anpr_v2_vehicles", structuredClone(DUMMY));
+  let events = load("anpr_v2_events", []);
+  let temps = load("anpr_v2_temps", []); // {plate, owner, expires}
 
   // ---------- Plate helpers ----------
-  const norm = s => (s || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
-  const fold = s => norm(s).replace(/[OQD]/g,"0").replace(/[IL]/g,"1").replace(/B/g,"8").replace(/S/g,"5").replace(/Z/g,"2");
-  function lev(a, b){
-    const m=a.length,n=b.length; if(!m) return n; if(!n) return m;
-    let prev=Array.from({length:n+1},(_,i)=>i);
-    for(let i=1;i<=m;i++){const cur=[i];for(let j=1;j<=n;j++){cur[j]=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1))}prev=cur}
-    return prev[n];
-  }
-  function match(plateRaw){
-    const p = norm(plateRaw);
-    const now = Date.now();
-    const t = temps.find(t => norm(t.plate) === p && t.expires > now);
-    if (t) return {type:"exact", v:{plate:t.plate, owner:t.owner, desig:"Temp pass", status:"active"}};
-    const exact = vehicles.find(v => norm(v.plate) === p);
-    if (exact) return {type:"exact", v:exact};
-    const f = fold(p);
-    const near = vehicles.filter(v => fold(v.plate) === f || lev(norm(v.plate), p) <= 1);
-    if (near.length === 1) return {type:"fuzzy", v:near[0]};
-    if (near.length > 1) return {type:"fuzzy", v:near[0], ambiguous:true};
-    return {type:"none"};
-  }
-
+  const {norm, classify} = GatePolicy;
+  const match = raw => classify(raw, vehicles, temps);
   // ---------- Barrier (console for now) ----------
   const barrierEl = $("barrier"); let barrierTimer;
   const Barrier = {
     open(label){
-      barrierEl.className = "barrier open"; barrierEl.textContent = "✅ GATE OPEN: " + label;
+      barrierEl.className = "barrier open"; barrierEl.textContent = "Open · 6 seconds";
       clearTimeout(barrierTimer);
       barrierTimer = setTimeout(Barrier.close, 6000);
       console.log("[BARRIER] OPEN", label);
-      if (navigator.vibrate) navigator.vibrate(200);
+
     },
-    close(){ barrierEl.className = "barrier closed"; barrierEl.textContent = "🔒 BARRIER CLOSED"; }
+    close(){ barrierEl.className = "barrier closed"; barrierEl.textContent = "Closed"; }
   };
 
   // ---------- Decision UI ----------
@@ -162,6 +112,7 @@
   function btn(label, cls, fn){ const b=document.createElement("button"); b.textContent=label; b.className=cls; b.onclick=fn; actions.appendChild(b); }
 
   function decide(plateRaw, conf){
+    reads.length = 0;
     const p = norm(plateRaw);
     plateEl.textContent = plateRaw;
     const m = match(p);
@@ -169,24 +120,30 @@
     clearActions();
     cooldown.set(p, Date.now());
 
-    if (m.type === "exact" && m.v.status === "blocked"){
-      setBanner("b-bad", "⛔ BLOCKED VEHICLE");
-      info.textContent = `${m.v.owner} · ${m.v.desig||""}`;
-      btn("Reject", "bad", () => finish("reject_blocked"));
-      btn("Override: Allow", "warn", () => finish("guard_override"));
+    Barrier.close();
+    if (["blocked","conflict","invalid"].includes(m.type)){
+      const messages = {
+        blocked:["Blocked vehicle","Entry denied. No override available."],
+        conflict:["Review required","Multiple matches or a restricted record. Verify independently."],
+        invalid:["Invalid plate","Use 5–9 letters and digits, including at least one of each."]
+      };
+      const [title, reason] = messages[m.type];
+      setBanner("b-bad", title);
+      info.textContent = reason;
+      log(plateRaw, m.type, "", conf);
     } else if (m.type === "exact"){
-      setBanner("b-ok", "✅ AUTHORIZED");
+      setBanner("b-ok", "Authorized");
       info.textContent = `${m.v.owner} · ${m.v.desig||""}`;
       Barrier.open(`${m.v.plate} (${m.v.owner})`);
       log(plateRaw, "auto_open", m.v.owner, conf);
     } else if (m.type === "fuzzy"){
-      setBanner("b-warn", "⚠️ CLOSE MATCH — GUARD CONFIRM");
+      setBanner("b-warn", "Close match · Confirm plate");
       info.textContent = `Did you mean ${m.v.plate} (${m.v.owner})?` + (m.ambiguous ? " · multiple similar plates" : "");
       btn("Yes, same vehicle", "ok", () => finish("guard_confirm"));
       btn("No → Verify", "warn", () => startVerify());
       btn("Reject", "bad", () => finish("reject"));
     } else {
-      setBanner("b-bad", "❓ UNKNOWN VEHICLE");
+      setBanner("b-bad", "Unknown vehicle");
       info.textContent = "Not in the authorized list. Ask: who are you, whom to meet?";
       btn("Ask & Verify", "warn", () => startVerify());
       btn("Reject", "bad", () => finish("reject"));
@@ -195,12 +152,12 @@
 
   function finish(decision){
     const {plate, m, conf} = current;
-    if (decision === "guard_confirm" || decision === "guard_override"){
+    if (decision === "guard_confirm"){
       const who = m.v ? m.v.owner : "guest";
       Barrier.open(`${plate} (${who})`);
-      setBanner("b-ok", decision === "guard_confirm" ? "✅ CONFIRMED BY GUARD" : "✅ OVERRIDDEN BY GUARD");
+      setBanner("b-ok", "Confirmed by guard"); info.textContent = "Matched to " + m.v.plate + " by the guard.";
     } else {
-      setBanner("b-bad", "🚫 ENTRY REJECTED");
+      setBanner("b-bad", "Entry rejected"); info.textContent = "No entry granted.";
     }
     log(plate, decision, m.v ? m.v.owner : "", conf);
     clearActions();
@@ -211,7 +168,7 @@
     $("vOwner").value = ""; $("vMeet").value = ""; $("vPurpose").value = "";
     $("vOwner").focus();
   }
-  $("vCancel").onclick = () => { clearActions(); setBanner("b-idle", "Cancelled"); };
+  $("vCancel").onclick = () => { clearActions(); setBanner("b-idle", "Cancelled"); info.textContent = "Verification cancelled. No entry granted."; };
   $("vAllow").onclick = () => {
     const owner = $("vOwner").value.trim();
     if (!owner){ alert("Enter the visitor name"); return; }
@@ -219,12 +176,12 @@
     const note = `${owner} → ${$("vMeet").value.trim()} (${$("vPurpose").value.trim()})`;
     if (type === "perm"){
       vehicles.push({plate: plate.toUpperCase(), owner, desig: $("vMeet").value.trim() || "Added by guard", status:"active"});
-      save("anpr_vehicles", vehicles); renderVehicles();
+      save("anpr_v2_vehicles", vehicles); renderVehicles();
     } else if (type === "temp"){
-      temps.push({plate, owner, expires: Date.now() + 24*3600*1000}); save("anpr_temps", temps);
+      temps.push({plate, owner, expires: Date.now() + 24*3600*1000}); save("anpr_v2_temps", temps);
     }
     Barrier.open(`${plate} (${owner})`);
-    setBanner("b-ok", "✅ ALLOWED AFTER VERIFICATION");
+    setBanner("b-ok", "Allowed after verification"); info.textContent = {once:"Single entry granted. No ongoing pass.",temp:"Temporary pass granted for 24 hours.",perm:"Vehicle added to the registry."}[type];
     log(plate, "verified_" + type, note, current.conf);
     clearActions();
   };
@@ -232,47 +189,75 @@
   // ---------- Log ----------
   function log(plate, decision, who, conf){
     events.unshift({t: Date.now(), plate, decision, who, conf: Math.round(conf||0)});
-    events = events.slice(0, 100); save("anpr_events", events); renderLog();
+    events = events.slice(0, 100); save("anpr_v2_events", events); renderLog();
   }
   function renderLog(){
-    $("log").innerHTML = "<tr><th>Time</th><th>Plate</th><th>Decision</th></tr>" +
-      events.slice(0, 20).map(e => `<tr><td>${new Date(e.t).toLocaleTimeString()}</td><td>${esc(e.plate)}</td><td>${esc(e.decision)}<br><span class="mut">${esc(e.who||"")}</span></td></tr>`).join("");
+    const labels = {auto_open:"Authorized",blocked:"Blocked",conflict:"Review required",invalid:"Invalid plate",guard_confirm:"Guard confirmed",reject:"Rejected",verified_once:"Single entry",verified_temp:"24-hour pass",verified_perm:"Added to registry"};
+    $("log").innerHTML = "<tr><th>Time</th><th>Plate</th><th>Decision</th><th>Details</th></tr>" +
+      (events.slice(0,20).map(e => `<tr><td>${new Date(e.t).toLocaleTimeString("en-GB")}</td><td><b>${esc(e.plate)}</b></td><td><span class="pill ${esc(e.decision)}">${esc(labels[e.decision]||e.decision)}</span></td><td>${esc(e.who||"—")}</td></tr>`).join("") ||
+      '<tr><td colspan="4" class="empty">Completed checks will appear here.</td></tr>');
   }
   const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
   // ---------- Vehicles UI ----------
   function renderVehicles(){
+    if (current) { clearActions(); Barrier.close(); setBanner("b-idle","Registry updated"); info.textContent = "Check the plate again."; }
     $("count").textContent = `(${vehicles.length})`;
     $("tbl").innerHTML = "<tr><th>Plate</th><th>Owner</th><th></th></tr>" + vehicles.map((v,i) =>
       `<tr><td><b>${esc(v.plate)}</b>${v.status==="blocked"?' <span class="tag" style="background:#7f1d1d">blocked</span>':""}</td><td>${esc(v.owner)}<br><span class="mut">${esc(v.desig||"")}</span></td><td><button class="sec" data-i="${i}" style="padding:6px 10px">✕</button></td></tr>`).join("");
-    $("tbl").querySelectorAll("button").forEach(b => b.onclick = () => { vehicles.splice(+b.dataset.i,1); save("anpr_vehicles", vehicles); renderVehicles(); });
+    $("tbl").querySelectorAll("button").forEach(b => b.onclick = () => { vehicles.splice(+b.dataset.i,1); save("anpr_v2_vehicles", vehicles); renderVehicles(); });
   }
   $("aAdd").onclick = () => {
     const plate = $("aPlate").value.trim().toUpperCase(), owner = $("aOwner").value.trim();
     if (!plate || !owner) return alert("Plate and owner are required");
+    if (["invalid","blocked","exact","conflict"].includes(match(plate).type)) return alert("Check the format or existing records.");
     vehicles.push({plate, owner, desig: $("aDesig").value.trim(), status:"active"});
-    save("anpr_vehicles", vehicles); renderVehicles();
+    save("anpr_v2_vehicles", vehicles); renderVehicles();
     $("aPlate").value = $("aOwner").value = $("aDesig").value = "";
   };
   $("csv").onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
-    const rows = (await f.text()).split(/\r?\n/).map(r => r.split(",").map(x => x.trim())).filter(r => r[0]);
-    let added = 0;
-    rows.forEach((r, i) => {
-      if (i === 0 && /plate|vehicle|number/i.test(r[0])) return;
-      if (!r[0] || vehicles.some(v => norm(v.plate) === norm(r[0]))) return;
-      vehicles.push({plate: r[0].toUpperCase(), owner: r[1] || "", desig: r[2] || "", status:"active"}); added++;
-    });
-    save("anpr_vehicles", vehicles); renderVehicles(); alert(`Imported ${added} vehicles`);
+    try {
+      const rows = GatePolicy.parse(await f.text());
+      const next = GatePolicy.merge(vehicles, rows);
+      localStorage.setItem("anpr_v2_vehicles", JSON.stringify(next));
+      vehicles = next;
+      Barrier.close(); clearActions(); renderVehicles();
+      setBanner("b-idle", "Registry updated");
+      info.textContent = "Scan again to check the new list.";
+    } catch(err) { alert(err.message); }
+    finally { e.target.value = ""; }
   };
   $("btnExport").onclick = () => {
-    const csv = "plate,owner,designation\n" + vehicles.map(v => [v.plate, v.owner, v.desig||""].join(",")).join("\n");
+    let csv;
+    try { csv = GatePolicy.serialize(vehicles); }
+    catch(err) { alert(err.message); return; }
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], {type:"text/csv"})); a.download = "vehicles.csv"; a.click();
   };
-  $("btnReset").onclick = () => { if (confirm("Reset to dummy data?")){ vehicles = JSON.parse(JSON.stringify(DUMMY)); temps = []; events = []; save("anpr_vehicles", vehicles); save("anpr_temps", temps); save("anpr_events", events); renderVehicles(); renderLog(); } };
+  $("btnReset").onclick = () => { if (confirm("Reset to dummy data?")){ vehicles = JSON.parse(JSON.stringify(DUMMY)); temps = []; events = []; save("anpr_v2_vehicles", vehicles); save("anpr_v2_temps", temps); save("anpr_v2_events", events); renderVehicles(); renderLog(); } };
 
+  document.querySelectorAll(".examples button").forEach(b => b.onclick = () => {
+    $("manual").value = b.textContent;
+    $("entry").requestSubmit();
+  });
+  $("upload").onclick = () => $("photo").click();
+  function cameraState(active) {
+    document.querySelector(".cam").classList.toggle("live",active);
+    $("signal").textContent = active ? "Live" : "Offline";
+    document.querySelector(".hint").textContent = active ? "Align plate inside the frame" : "Start the camera or choose a photo";
+  }
+  for (const tab of ["activity","registry"]) {
+    $(tab).onclick = () => {
+      for (const id of ["activity","registry"]) {
+        $(id).setAttribute("aria-pressed",String(id === tab));
+        $(id+"Panel").hidden = id !== tab;
+      }
+    };
+  }
+  const clock = () => $("clock").textContent = new Date().toLocaleTimeString("en-GB");
+  clock(); setInterval(clock,1000);
   // ---------- Manual ----------
-  $("btnManual").onclick = () => { const v = $("manual").value.trim(); if (v) decide(v.toUpperCase(), 100); };
+  $("entry").onsubmit = e => { e.preventDefault(); const v = $("manual").value.trim(); if (v) decide(v.toUpperCase(), 100); };
 
   // ---------- OCR ----------
   let worker = null, ready = false, busy = false, stream = null, timer = null;
@@ -287,7 +272,7 @@
         tessedit_pageseg_mode: "7"
       });
       ready = true; status.textContent = "OCR ready. Start the camera or take a photo.";
-    } catch(e){ status.textContent = "OCR failed to load (internet needed on first load): " + e.message; }
+    } catch(e){ status.textContent = "OCR unavailable. Check your connection and refresh. Manual entry works offline."; }
   }
 
   function preprocess(srcCanvas){
@@ -328,13 +313,16 @@
   function validPlate(t){ return t.length >= MIN_LEN && t.length <= MAX_LEN && /[A-Z]/.test(t) && /[0-9]/.test(t); }
 
   async function tick(){
-    if (!ready || busy || !stream) return;
+    if (actions.childElementCount || verify.style.display === "block" || !ready || busy || !stream) return;
     busy = true;
     try{
       const c = frameCrop(); if (!c) return;
+      const session = stream;
       const r = await ocr(c);
+      if (stream !== session || actions.childElementCount || verify.style.display === "block") return;
       const now = Date.now();
       if (validPlate(r.text)){
+        while (reads.length && now - reads[0].t > 8000) reads.shift();
         reads.push({p: r.text, c: r.conf, t: now});
         while (reads.length > VOTE_WINDOW) reads.shift();
         const tally = {};
@@ -342,7 +330,7 @@
         const [best, n] = Object.entries(tally).sort((a,b) => b[1]-a[1])[0];
         status.textContent = `Reading: ${best} (${n}/${VOTE_MIN})`;
         const last = cooldown.get(best);
-        if (n >= VOTE_MIN && (!last || now - last > COOLDOWN_MS)){
+        if (best === r.text && n > reads.length / 2 && n >= VOTE_MIN && (!last || now - last > COOLDOWN_MS)){
           const confs = reads.filter(x => x.p === best).map(x => x.c);
           decide(best, confs.reduce((a,b)=>a+b,0)/confs.length);
           reads.length = 0;
@@ -353,16 +341,23 @@
   }
 
   $("btnCam").onclick = async () => {
-    if (stream){ stream.getTracks().forEach(t => t.stop()); stream = null; clearInterval(timer); $("video").srcObject = null; $("btnCam").textContent = "▶ Start camera"; status.textContent = "Camera stopped."; return; }
+    if (stream){ reads.length = 0; stream.getTracks().forEach(t => t.stop()); stream = null; cameraState(false); clearInterval(timer); $("video").srcObject = null; $("btnCam").textContent = "Start camera"; status.textContent = "Camera stopped."; return; }
     if (!navigator.mediaDevices?.getUserMedia){
       status.textContent = "Camera needs HTTPS (or localhost). Host this file on HTTPS, or use 'Take photo'."; return;
     }
     try{
       stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}, width:{ideal:1280}, height:{ideal:720}}, audio:false});
-      $("video").srcObject = stream; $("btnCam").textContent = "■ Stop camera";
+      cameraState(true); $("video").srcObject = stream; $("btnCam").textContent = "Stop camera";
       status.textContent = ready ? "Scanning…" : "Camera on, loading OCR…";
       timer = setInterval(tick, SCAN_MS);
-    } catch(e){ status.textContent = "Camera error: " + e.message + " (needs HTTPS + permission)"; }
+    } catch(e){
+      cameraState(false);
+      status.textContent = ({
+        NotAllowedError: "Camera permission needed. Allow camera access in site settings, then start again.",
+        NotFoundError: "No camera detected. Connect a camera or choose a photo.",
+        NotReadableError: "Camera unavailable. Close other camera apps and retry."
+      })[e.name] || "Camera unavailable. Choose a photo or enter a plate manually.";
+    }
   };
 
   $("photo").onchange = async e => {
@@ -383,7 +378,7 @@
   };
 
   // ---------- Init ----------
-  renderVehicles(); renderLog(); initOCR();
+  renderVehicles(); renderLog(); window.addEventListener("DOMContentLoaded",initOCR);
 })();
 </script>
 </body>
