@@ -33,12 +33,22 @@ No camera? Use **Take photo** or the **Manual test** box.
 - Accuracy on Pakistani plates (fonts, hand-painted plates, night, glare) is limited.
 - This is a flow and UX test, not a production system.
 
-## Roadmap
+## Development status and future work
 
-- [ ] Plate detector (YOLO) plus fine-tuned OCR on local plates
-- [ ] Python/FastAPI backend with a database and guard dashboard
-- [ ] Real barrier control (relay via Arduino/ESP32/Raspberry Pi) with a loop or radar safety sensor
-- [ ] Audit reports and privacy policy for stored plate images
+The live demo uses the browser prototype on this branch. [Alpha 3](https://github.com/shakeel143/anpr-smart-gate/tree/feature/v2-alpha3) adds a local FastAPI and SQLite dashboard, admin and guard accounts, visitor passes and an activity log. The [Alpha 3 checkpoint](https://github.com/shakeel143/anpr-smart-gate/commit/3fc6cf641557b16a2e7bb4a2f73b70de18c78a7b) passed 8 Python and 15 Node.js tests. Field accuracy remains unmeasured.
+
+| Planned stage | Work |
+|---|---|
+| Alpha 4 | Compare Tesseract with [PK-ALPR](https://github.com/Muzz698/pk-alpr) on identical cropped Pakistani plates after reviewing licenses. Record exact matches, errors and CPU latency. |
+| Alpha 5 | Locate plates in full images, correct perspective and request another capture when frames are blurry or ambiguous. |
+| Alpha 6 | Compare OCR engines across frames. Route conflicting reads to a guard and measure false approvals and rejections. |
+| Alpha 7 | Generate synthetic Sindh and two-row plates on Windows with licensed fonts. |
+| Alpha 8 | Compare real-only training with mixed synthetic and real data. Hold out vehicles, recording sessions and camera locations for testing. |
+| Beta | Validate permissions, recovery, privacy, audit reporting and performance in different lighting conditions. |
+
+[Detailed evaluation and verification checklist](https://github.com/shakeel143/anpr-smart-gate/blob/feature/v2-alpha3/TODO.md#resume-after-parking)
+
+The barrier stays simulated. Any future hardware integration requires independent safety sensors and a separate safety review.
 
 ## Tech
 
