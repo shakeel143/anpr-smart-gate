@@ -1,5 +1,24 @@
-# ANPR Smart Gate · v2 alpha 2
-# 🚧 ANPR Smart Gate (Test Prototype)
+# ANPR Smart Gate · v2 alpha 3
+Local simulation only. Use fictional plates. Do not connect a barrier or expose the server to a network.
+
+## Windows Git Bash · Python 3.12
+```bash
+python -m venv .venv
+source .venv/Scripts/activate
+python -m pip install -r requirements.txt
+python -m pytest -q
+node --test policy.test.js
+./Start-Setup.cmd
+```
+
+Double-click Start-Setup.cmd for first setup and later starts. The first run needs Python with Tkinter and two different passwords of 12–256 characters. Save both privately. Existing accounts skip setup. Open http://127.0.0.1:8091 after startup. Stop with Ctrl+C. See [TODO.md](TODO.md) for verification and the next milestone. All writes require the X-Gate header with value simulation. The dashboard sets it automatically.
+
+Both roles can check plates, confirm a single close match and issue or revoke visitor passes. Only admins can add, block or activate registry entries. Reviews expire after two minutes and are rechecked at submission. Check ABC-123, LEA-999 and XYZ-987. A new scan replaces an outstanding review. Daily totals use server local time. The latest 100 completed decisions are searchable. Reload after changes by another operator.
+
+The SQLite file lives in ~/.anpr-smart-gate/gate.sqlite3. Keep this file private. It contains passwords hashed with Argon2, session digests and unencrypted demo records. Sessions expire after eight hours. Use only on a trusted machine with one operator at a time. This prototype has no production TLS, rate limits or tamper-resistant audit log. Camera OCR loads third-party Tesseract.js resources. Accuracy remains unmeasured.
+
+## Earlier browser-only prototype
+The remaining notes describe index.html, retained for static hosting. Its CSV tools, reset, permanent visitor option and browser records stay separate from Alpha 3. No automatic data migration.
 
 A browser-based prototype of a university gate system. It reads vehicle number plates from a live camera, checks them against an authorized list, and uses a hybrid auto/guard decision flow. The barrier is simulated with an on-screen message for now.
 

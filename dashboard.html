@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ANPR Smart Gate · Monitor</title><link rel="stylesheet" href="monitor.css"></head>
+<body class="locked">
+<header><div class="wrap">
+<svg class="brand" viewBox="0 0 32 32" aria-hidden="true"><path d="M2 11V3h8m12 0h8v8m0 10v8h-8m-12 0H2v-8M7 16h18M10 11v10m6-10v10m6-10v10"/></svg>
+<strong>ANPR Smart Gate</strong><span class="version">v2 alpha 3</span><span class="push sim">Simulation</span>
+<button class="sec" id="theme">Dark mode</button><button id="logout" hidden>Sign out</button></div></header>
+<style>
+#login {max-width:410px;margin:8vh auto;padding:24px;width:95%}
+#login input,#login select,#login button{margin:6px 0 16px;width:100%}
+#alert:not(:empty){background:#fff1cf;color:#663500;padding:10px;text-align:center}
+body.locked .shell{display:none}
+@media(max-width:620px){header .version,header .sim{display:none}header .wrap{flex-wrap:wrap;height:auto;padding:10px 0}#theme{margin-left:auto}}
+</style>
+<div role="alert" id="alert"></div>
+<section id="login"><h2>Sign in to the simulator</h2>
+<form id="credentials"><label for="role">Account</label><select id="role"><option value="guard">Guard</option><option value="admin">Admin</option></select>
+<label for="password">Local password</label><input type="password" id="password" autocomplete="current-password" required maxlength="256">
+<button>Sign in</button></form><small>Alpha 3 · Local SQLite database · Fictional plates only</small></section>
+<div class="shell"><nav aria-label="Workspace"><button id="monitor"><svg viewBox="0 0 24 24"><path d="M3 4h18v13H3z M8 21h8m-4-4v4"/></svg>Monitor</button><button id="activity"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Activity</button><button id="registry"><svg viewBox="0 0 24 24"><path d="M3 11l3-6h12l3 6v7H3z M3 11h18M6 14h2m8 0h2M5 18v2m14-2v2"/></svg>Vehicles</button><button id="visitors"><svg viewBox="0 0 24 24"><path d="M8 9a4 4 0 1 0 0-8 4 4 0 1 0 0 8M1 21v-3a7 6 0 0 1 14 0v3m3-14v6m-3-3h6"/></svg>Visitors</button></nav><main>
+<div class="heading"><h1>Gate monitor</h1><time id="clock"></time></div>
+<div id="monitorPanel">
+<div class="metrics">
+<div>Checks today<b id="total">0</b></div><div>Allowed<b id="allowed">0</b></div>
+<div>Blocked<b id="blocks">0</b></div><div>Pending now<b id="pending">0</b></div>
+</div>
+<div class="grid">
+<section class="camera">
+<h2>Camera feed <span id="signal" class="push pill">Offline</span></h2>
+<div class="cam">
+<video id="video" playsinline muted autoplay></video>
+<div class="standby">
+<svg viewBox="0 0 400 160" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+<path d="M61 63 90 20 Q94 12 110 11 Q200 3 290 11 Q306 12 310 20 L339 63 357 82 357 139 Q356 145 345 145 H55 Q44 145 43 139 V82Z M78 57 103 20 Q200 11 297 20 L322 57Z M60 63H340 M58 145V155H99V145 M301 145V155H342V145 M61 62Q10 64 26 48H52L62 58 M339 62Q390 64 374 48H348L338 58"/>
+<path d="M54 81L124 92 137 106 67 101Q52 99 54 81ZM346 81L276 92 263 106 333 101Q348 99 346 81Z M136 88H264L251 112H149Z M61 128H112 M288 128H339 M144 96H256 M150 103H250"/>
+<rect x="159" y="117" width="82" height="21" rx="3" stroke="#58ead0"/>
+</svg></div>
+<div class="guide"></div><div class="hint">Start the camera or choose a photo</div>
+</div>
+<div class="row tools"><button id="btnCam">Start camera</button><button class="sec" id="upload">Choose photo</button><input id="photo" type="file" accept="image/*" hidden></div>
+<details><summary id="status">Loading OCR…</summary><canvas id="dbg"></canvas><div id="raw"></div></details>
+</section>
+<section class="result">
+<h2>Access check <span class="push pill" id="confidence">No input</span></h2>
+<form id="entry"><label for="manual">Manual plate entry</label><div class="row"><input id="manual" placeholder="ABC-123" maxlength="15" autocapitalize="characters" autocomplete="off" required><button id="btnManual">Check plate</button></div></form>
+<div class="examples">Try <button>ABC-123</button><button>LEA-999</button><button>XYZ-987</button></div>
+<div class="reading" aria-live="polite"><small>Last plate checked</small>
+<div id="plate">—</div>
+<div id="banner" class="banner b-idle">Waiting for a plate</div>
+<div id="info">Scan a plate or enter one above.</div></div>
+<div id="actions" class="row"></div>
+  <div id="verify" style="display:none">
+    <input id="vOwner" placeholder="Owner / visitor name">
+    <select id="vType"><option value="once">One-time entry</option><option value="temp">Temporary (24h)</option></select>
+    <div class="row"><button class="ok" id="vAllow">Allow &amp; save</button><button class="sec" id="vCancel">Cancel</button></div>
+  </div>
+
+<div class="state">Simulated barrier <strong id="barrier" class="barrier closed">Closed</strong></div>
+</section></div>
+</div>
+<section class="records">
+<div id="activityPanel">
+<h2 id="logTitle">Recent activity</h2>
+<div class="filters"><input id="search" type="search" aria-label="Search activity" placeholder="Search plate, decision or visitor">
+<select id="kind" aria-label="Filter activity"><option value="">All decisions</option><option value="allowed">Allowed</option><option value="blocked">Blocked</option><option value="other">Other</option></select></div>
+<table id="log"></table><p class="mut">Totals cover the server’s local day. History shows the latest 100 decisions. Pending shows the current guard prompt.</p></div>
+<div id="visitorsPanel" hidden><h2>Active 24-hour passes</h2><div id="passes"></div></div>
+<div id="registryPanel" hidden>
+<h2>Vehicle registry <span id="count"></span></h2>
+<div class="filters"><input id="vehicleQuery" type="search" aria-label="Search vehicles" placeholder="Search plate or owner">
+<select id="vehicleType" aria-label="Filter vehicles"><option value="">All vehicles</option><option value="active">Active</option><option value="blocked">Blocked</option></select></div>
+  <table id="tbl"></table>
+  <details style="margin-top:8px"><summary>Add vehicle</summary>
+    <input id="aPlate" placeholder="Plate" autocapitalize="characters">
+    <input id="aOwner" placeholder="Owner name">
+    <input id="aDesig" placeholder="Designation (optional)">
+    <div class="row"><button id="aAdd">Add</button></div>
+  </details></div>
+</section>
+<footer>Local SQLite simulation · Use fictional records only</footer></main></div>
+<script src="policy.js"></script>
+<script>
+(() => {
+  // ---------- Config ----------
+  const SCAN_MS = 900;          // OCR interval
+  const VOTE_WINDOW = 8;        // last N reads considered
+  const VOTE_MIN = 3;           // same plate seen this many times => decide
+  const COOLDOWN_MS = 10000;    // ignore same plate after a decision
+  const MIN_LEN = 5, MAX_LEN = 9;
+
+  // ---------- Storage ----------
+  const $ = id => document.getElementById(id);
+  const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } };
+  const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} };
+  let vehicles=[], events=[], temps=[], role="", counts={}, working=false;
+  const {norm}=GatePolicy;
+  // ---------- Barrier (console for now) ----------
+  const barrierEl = $("barrier"); let barrierTimer;
+  const Barrier = {
+    open(label){
+      barrierEl.className = "barrier open"; barrierEl.textContent = "Open · 6 seconds";
+      clearTimeout(barrierTimer);
+      barrierTimer = setTimeout(Barrier.close, 6000);
+      console.log("[BARRIER] OPEN", label);
+
+    },
+    close(){ barrierEl.className = "barrier closed"; barrierEl.textContent = "Closed"; }
+  };
+
+  // ---------- Decision UI ----------
+  const banner = $("banner"), info = $("info"), actions = $("actions"), verify = $("verify"), plateEl = $("plate");
+  let current = null;
+  const cooldown = new Map();
+
+  function setBanner(cls, text){ banner.className = "banner " + cls; banner.textContent = text; }
+  function clearActions(){ actions.innerHTML = ""; verify.style.display = "none"; }
+  function btn(label, cls, fn){ const b=document.createElement("button"); b.textContent=label; b.className=cls; b.onclick=fn; actions.appendChild(b); }
+
+  async function api(path, body) {
+    const response=await fetch("/api/"+path,body===undefined ? {} : {
+      method:"POST", headers:{"Content-Type":"application/json","X-Gate":"simulation"},
+      body:JSON.stringify(body)
+    });
+    if(response.status===401 && path!=="login"){location.reload();throw Error("Session expired");}
+    if(!response.ok){
+      const error=await response.json().catch(()=>({}));
+      throw Error(typeof error.detail==="string"?error.detail:"Request failed. Check input and connection.");
+    }
+    return response.json();
+  }
+  async function refresh(){
+    const state=await api("state");
+    ({vehicles,events,temps,role,counts}=state);
+    $("logout").textContent="Sign out · "+role;
+    $("registryPanel").querySelector("details").hidden=role!=="admin";
+    $("count").textContent="("+vehicles.length+")";
+    drawRegistry(); drawPasses(); renderLog();
+  }
+  function fail(e){
+    Barrier.close(); clearActions();
+    $("alert").textContent=e.message;
+    setBanner("b-bad","Check interrupted");info.textContent="Check again after resolving the error.";
+  }
+  async function act(path,body){
+    if(working)return;
+    working=true; Barrier.close();clearActions();$("alert").textContent="";
+    try{
+      const result=await api(path,body);
+      await refresh();
+      if(!result.decision){setBanner("b-idle","Records updated");info.textContent="Check a plate again.";return;}
+      const {plate,decision,who,candidate,id}=result;
+      plateEl.textContent=plate;
+      if(id){
+        current=id;
+        const similar=decision==="fuzzy";
+        setBanner("b-warn",similar?"Confirm match":"Unknown vehicle");
+        info.textContent=similar?"Confirm "+candidate+" · "+who:"Verify visitor identity before allowing entry.";
+        if(similar)btn("Confirm match","ok",()=>act("review",{id,action:"confirm"}));
+        else btn("Ask & Verify","warn",()=>{
+          verify.style.display="block";actions.innerHTML="";$("vOwner").value="";$("vType").value="once";$("vOwner").focus();
+        });
+        btn("Reject","bad",()=>act("review",{id,action:"reject"}));
+      }else{
+        const allowed=category(decision)==="allowed";
+        setBanner(allowed?"b-ok":"b-bad",labels[decision]);
+        info.textContent=who || "No access granted.";
+        if(allowed)Barrier.open(plate);
+      }
+    }catch(e){fail(e)}finally{working=false;stats()}
+  }
+  function decide(plate,conf){
+    if(working)return;
+    reads.length=0;
+    cooldown.set(norm(plate),Date.now());
+    $("confidence").textContent=conf==null?"Manual":"OCR "+Math.round(conf)+"%";
+    setBanner("b-idle","Checking…");info.textContent="";
+    return act("check",{plate});
+  }
+  $("vAllow").onclick=()=> {
+    const owner=$("vOwner").value.trim();
+    if(!owner)return $("vOwner").focus();
+    act("review",{id:current,action:$("vType").value,owner});
+  };
+  $("vCancel").onclick=()=>act("review",{id:current,action:"reject"});
+  const category = d => ["auto_open","guard_confirm","verified_once","verified_temp","verified_perm"].includes(d)
+    ? "allowed" : d === "blocked" ? "blocked" : "other";
+  function stats(){
+    for(const id of ["total","allowed","blocks"])$(id).textContent=counts[id]||0;
+    $("pending").textContent = actions.childElementCount || verify.style.display==="block" ? 1 : 0;
+  }
+  const labels = {auto_open:"Authorized",blocked:"Blocked",conflict:"Review required",invalid:"Invalid plate",guard_confirm:"Guard confirmed",reject:"Rejected",verified_once:"Single entry",verified_temp:"24-hour pass",verified_perm:"Added to registry"};
+  function renderLog(){
+    stats();
+    $("log").innerHTML = "<tr><th>Time</th><th>Plate</th><th>Decision</th><th>Details</th></tr>" +
+      (events.filter(e => (!$("kind").value || category(e.decision)===$("kind").value)
+        && [e.plate,e.who,labels[e.decision]].join(" ").toLowerCase().includes($("search").value.trim().toLowerCase()))
+        .slice(0,$("monitorPanel").hidden ? 100 : 5).map(e => `<tr><td>${new Date(e.t).toLocaleString("en-GB",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit",second:"2-digit"})}</td><td><b>${esc(e.plate)}</b></td><td><span class="pill ${esc(e.decision)}">${esc(labels[e.decision]||e.decision)}</span></td><td>${esc(e.who||"—")} · ${esc(e.actor)}</td></tr>`).join("") ||
+      '<tr><td colspan="4" class="empty">No matching decisions yet.</td></tr>');
+  }
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+  // ---------- Vehicles UI ----------
+  function drawRegistry(){
+    $("tbl").innerHTML = "<tr><th>Plate</th><th>Owner</th><th></th></tr>" + vehicles.map((v,i) =>
+      ($("vehicleType").value && $("vehicleType").value!==v.status) ||
+      !(v.plate+" "+v.owner).toLowerCase().includes($("vehicleQuery").value.trim().toLowerCase()) ? "" :
+      `<tr><td><b>${esc(v.plate)}</b>${v.status==="blocked"?' <span class="tag" style="background:#7f1d1d">blocked</span>':""}</td><td>${esc(v.owner)}<br><span class="mut">${esc(v.desig||"")}</span></td><td><button class="sec" data-i="${i}" style="padding:6px 10px" ${role==="admin"?"":"hidden"}>${v.status==="active"?"Block":"Activate"}</button></td></tr>`).join("");
+    $("tbl").querySelectorAll("button").forEach(b=>b.onclick=()=>{
+      const v=vehicles[Number(b.dataset.i)];
+      if(confirm(b.textContent+" "+v.plate+"?"))act("toggle",{...v,status:v.status==="active"?"blocked":"active"});
+    });
+  }
+  $("aAdd").onclick=()=>act("vehicles",{plate:$("aPlate").value,owner:$("aOwner").value,desig:$("aDesig").value});
+  document.querySelectorAll(".examples button").forEach(b=>b.onclick=()=>{
+    $("manual").value=b.textContent;$("entry").requestSubmit();
+  });
+  $("upload").onclick = () => $("photo").click();
+  function cameraState(active) {
+    document.querySelector(".cam").classList.toggle("live",active);
+    $("signal").textContent = active ? "Live" : "Offline";
+    document.querySelector(".hint").textContent = active ? "Align plate inside the frame" : "Start the camera or choose a photo";
+  }
+  function drawPasses(){
+    $("passes").innerHTML = temps.map((t,i) => t.expires <= Date.now() ? "" :
+      `<div class="pass"><b>${esc(t.plate)}</b><span>${esc(t.owner)} · expires ${new Date(t.expires).toLocaleString()}</span><button class="bad" data-index="${i}">Revoke</button></div>`).join("") ||
+      "No active temporary passes. Verify an unknown plate on Monitor to issue one.";
+    $("passes").querySelectorAll("button").forEach(b => b.onclick = () => {
+      if (!confirm("Revoke this temporary pass?")) return;
+      act("revoke",{plate:temps[Number(b.dataset.index)].plate});
+    });
+  }
+  const pages = ["monitor","activity","registry","visitors"];
+  function show(id){
+    for (const key of pages) {
+      $(key).setAttribute("aria-pressed",String(key===id));
+      $(key+"Panel").hidden = key!==id && !(key==="activity" && id==="monitor");
+    }
+    document.querySelector("h1").textContent = id==="monitor" ? "Gate monitor" : $(id).textContent;
+    $("logTitle").textContent = id==="monitor" ? "Recent activity" : "Decision history";
+    if (id!=="monitor" && stream) $("btnCam").click();
+    $("search").value = $("kind").value = "";
+    drawPasses(); renderLog();
+    window.scrollTo(0,0);
+  }
+  pages.forEach(key => $(key).onclick = () => show(key));
+  $("search").oninput = $("kind").onchange = renderLog;
+  $("vehicleQuery").oninput = $("vehicleType").onchange = drawRegistry;
+  function theme(dark){
+    document.body.classList.toggle("dark",dark);
+    $("theme").textContent = dark ? "Light mode" : "Dark mode";
+  }
+  theme(load("anpr_v2_dark",false));
+  $("theme").onclick = () => {
+    const dark = !document.body.classList.contains("dark");
+    theme(dark); save("anpr_v2_dark",dark);
+  };
+  new MutationObserver(stats).observe($("actions"),{childList:true});
+  new MutationObserver(stats).observe(verify,{attributes:true});
+  setInterval(() => { stats(); if (!$("visitorsPanel").hidden) drawPasses(); },30000);
+  const clock = () => $("clock").textContent = new Date().toLocaleTimeString("en-GB");
+  clock(); setInterval(clock,1000);
+  // ---------- Manual ----------
+  $("entry").onsubmit = e => { e.preventDefault(); const v = $("manual").value.trim(); if (v) decide(v.toUpperCase(), null); };
+
+  // ---------- OCR ----------
+  let worker = null, ready = false, busy = false, stream = null, timer = null;
+  const reads = []; // {p, c, t}
+  const status = $("status");
+
+  async function initOCR(){
+    try{
+      worker = await Tesseract.createWorker("eng");
+      await worker.setParameters({
+        tessedit_char_whitelist: "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-",
+        tessedit_pageseg_mode: "7"
+      });
+      ready = true; status.textContent = "OCR ready. Start the camera or take a photo.";
+    } catch(e){ status.textContent = "OCR unavailable. Check your connection and refresh. Manual entry works offline."; }
+  }
+
+  function preprocess(srcCanvas){
+    const c = $("dbg"), W = Math.min(800, srcCanvas.width * 2), H = Math.round(W * srcCanvas.height / srcCanvas.width);
+    c.width = W; c.height = H;
+    const ctx = c.getContext("2d", {willReadFrequently:true});
+    ctx.drawImage(srcCanvas, 0, 0, W, H);
+    const img = ctx.getImageData(0, 0, W, H), d = img.data;
+    let min = 255, max = 0;
+    for (let i = 0; i < d.length; i += 4){ const g = .299*d[i] + .587*d[i+1] + .114*d[i+2]; d[i] = g; if (g<min) min=g; if (g>max) max=g; }
+    const range = Math.max(1, max - min);
+    for (let i = 0; i < d.length; i += 4){ const g = (d[i]-min) * 255 / range; d[i]=d[i+1]=d[i+2]=g; d[i+3]=255; }
+    ctx.putImageData(img, 0, 0);
+    return c;
+  }
+
+  async function ocr(canvas){
+    const c = preprocess(canvas);
+    const { data } = await worker.recognize(c);
+    const raw = (data.text || "").trim();
+    $("raw").textContent = `raw: "${raw}" · conf ${Math.round(data.confidence)}`;
+    return { text: norm(raw), conf: data.confidence };
+  }
+
+  function frameCrop(){
+    const v = $("video"), vw = v.videoWidth, vh = v.videoHeight; if (!vw) return null;
+    // guide box: left/right 10%, top 38%, height 24% of the displayed (cover-cropped) area; approximate on source
+    const dispAspect = v.clientWidth / v.clientHeight, srcAspect = vw / vh;
+    let sx = 0, sy = 0, sw = vw, sh = vh;
+    if (srcAspect > dispAspect){ sw = vh * dispAspect; sx = (vw - sw) / 2; } else { sh = vw / dispAspect; sy = (vh - sh) / 2; }
+    const c = document.createElement("canvas");
+    const cx = sx + sw * .10, cw = sw * .80, cy = sy + sh * .38, ch = sh * .24;
+    c.width = cw; c.height = ch;
+    c.getContext("2d").drawImage(v, cx, cy, cw, ch, 0, 0, cw, ch);
+    return c;
+  }
+
+  function validPlate(t){ return t.length >= MIN_LEN && t.length <= MAX_LEN && /[A-Z]/.test(t) && /[0-9]/.test(t); }
+
+  async function tick(){
+    if (actions.childElementCount || verify.style.display === "block" || !ready || busy || !stream) return;
+    busy = true;
+    try{
+      const c = frameCrop(); if (!c) return;
+      const session = stream;
+      const r = await ocr(c);
+      if (working || stream !== session || actions.childElementCount || verify.style.display === "block") return;
+      const now = Date.now();
+      if (validPlate(r.text)){
+        while (reads.length && now - reads[0].t > 8000) reads.shift();
+        reads.push({p: r.text, c: r.conf, t: now});
+        while (reads.length > VOTE_WINDOW) reads.shift();
+        const tally = {};
+        reads.forEach(x => tally[x.p] = (tally[x.p]||0) + 1);
+        const [best, n] = Object.entries(tally).sort((a,b) => b[1]-a[1])[0];
+        status.textContent = `Reading: ${best} (${n}/${VOTE_MIN})`;
+        const last = cooldown.get(best);
+        if (best === r.text && n > reads.length / 2 && n >= VOTE_MIN && (!last || now - last > COOLDOWN_MS)){
+          const confs = reads.filter(x => x.p === best).map(x => x.c);
+          decide(best, confs.reduce((a,b)=>a+b,0)/confs.length);
+          reads.length = 0;
+        }
+      } else { status.textContent = "Scanning… (no plate in box)"; }
+    } catch(e){ console.error(e); }
+    finally{ busy = false; }
+  }
+
+  $("btnCam").onclick = async () => {
+    if (stream){ reads.length = 0; stream.getTracks().forEach(t => t.stop()); stream = null; cameraState(false); clearInterval(timer); $("video").srcObject = null; $("btnCam").textContent = "Start camera"; status.textContent = "Camera stopped."; return; }
+    if (!navigator.mediaDevices?.getUserMedia){
+      status.textContent = "Camera needs HTTPS (or localhost). Host this file on HTTPS, or use 'Take photo'."; return;
+    }
+    try{
+      stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}, width:{ideal:1280}, height:{ideal:720}}, audio:false});
+      if ($("monitorPanel").hidden) { stream.getTracks().forEach(t=>t.stop()); stream=null; return; }
+      cameraState(true); $("video").srcObject = stream; $("btnCam").textContent = "Stop camera";
+      status.textContent = ready ? "Scanning…" : "Camera on, loading OCR…";
+      timer = setInterval(tick, SCAN_MS);
+    } catch(e){
+      cameraState(false);
+      status.textContent = ({
+        NotAllowedError: "Camera permission needed. Allow camera access in site settings, then start again.",
+        NotFoundError: "No camera detected. Connect a camera or choose a photo.",
+        NotReadableError: "Camera unavailable. Close other camera apps and retry."
+      })[e.name] || "Camera unavailable. Choose a photo or enter a plate manually.";
+    }
+  };
+
+  $("photo").onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    if (!ready){ status.textContent = "OCR still loading…"; return; }
+    status.textContent = "Reading photo…";
+    const bmp = await createImageBitmap(f);
+    // try full image, then center strip
+    const full = document.createElement("canvas"); const sc = Math.min(1, 1400 / bmp.width);
+    full.width = bmp.width*sc; full.height = bmp.height*sc; full.getContext("2d").drawImage(bmp, 0, 0, full.width, full.height);
+    const strip = document.createElement("canvas"); strip.width = full.width; strip.height = full.height*.4;
+    strip.getContext("2d").drawImage(full, 0, full.height*.3, full.width, full.height*.4, 0, 0, strip.width, strip.height);
+    let best = {text:"", conf:0};
+    for (const c of [strip, full]){ const r = await ocr(c); if (validPlate(r.text) && r.conf >= best.conf) best = r; }
+    if (best.text){ status.textContent = "Photo read."; decide(best.text, best.conf); }
+    else { status.textContent = "No plate read. Retake closer, or type it in Manual test."; }
+    e.target.value = "";
+  };
+
+  async function start(){
+    await refresh();
+    $("login").hidden=true;
+    $("logout").hidden=false;
+    document.body.classList.remove("locked");
+    show("monitor");
+    const script=document.createElement("script");
+    script.src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+    script.onload=initOCR;
+    script.onerror=()=>status.textContent="OCR unavailable. Manual entry works offline.";
+    document.head.appendChild(script);
+  }
+  $("credentials").onsubmit=async e=>{
+    e.preventDefault();
+    $("alert").textContent="";
+    try{
+      await api("login",{role:$("role").value,password:$("password").value});
+      $("password").value="";
+      await start();
+    }catch(e){$("alert").textContent=e.message}
+  };
+  $("logout").onclick=async()=>{try{await api("logout",{});location.reload()}catch(e){fail(e)}};
+  fetch("/api/state").then(r=>{if(r.ok)return start()}).catch(e=>$("alert").textContent=e.message);
+})();
+</script>
+</body>
+</html>
